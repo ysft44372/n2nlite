@@ -31,6 +31,7 @@ public class N2nService extends VpnService {
     private ParcelFileDescriptor vpnInterface;
     private volatile boolean stopping = false;
     private volatile boolean active = false;
+    private volatile String lastReportedStatus = "";
 
     static {
         // Pulls in libedge_v3.so, libuip.so, libslog.so and libcrypto.so as dependencies.
@@ -138,14 +139,21 @@ public class N2nService extends VpnService {
             }
             cmd.headerEnc = headerEnc;
 
+            lastReportedStatus = "CONNECTING";
+            ApiClient.sendEventAsync(this, "connect_attempt",
+                    "Bağlantı denemesi: " + ip,
+                    "supernode=" + supernode + " community=" + community + " mode=" + mode);
             boolean ok = startEdge(cmd);
             if (!ok) {
                 Log.e(TAG, "startEdge() failed");
+                ApiClient.sendEventAsync(this, "error", "startEdge başarısız", "");
                 return false;
             }
             return true;
         } catch (Throwable t) {
             Log.e(TAG, "startVpn failed", t);
+            ApiClient.sendEventAsync(this, "error", "VPN başlatma hatası",
+                    t.getClass().getSimpleName() + ": " + t.getMessage());
             return false;
         }
     }
@@ -174,6 +182,18 @@ public class N2nService extends VpnService {
             return;
         }
         String s = status.runningStatus.name();
+        if (!s.equals(lastReportedStatus)) {
+            lastReportedStatus = s;
+            if ("CONNECTED".equals(s)) {
+                ApiClient.sendEventAsync(this, "connected", "Bağlantı kuruldu", "");
+            } else if ("FAILED".equals(s)) {
+                ApiClient.sendEventAsync(this, "error", "Bağlantı başarısız", "");
+            } else if ("SUPERNODE_DISCONNECT".equals(s)) {
+                ApiClient.sendEventAsync(this, "error", "Supernode bağlantısı koptu", "");
+            } else if ("DISCONNECT".equals(s)) {
+                ApiClient.sendEventAsync(this, "disconnected", "Bağlantı kesildi", "");
+            }
+        }
         setStatus(s);
         if ("FAILED".equals(s)) {
             stopVpn();
@@ -198,6 +218,10 @@ public class N2nService extends VpnService {
                 stopEdge();
             } catch (Throwable t2) {
                 Log.w(TAG, "stopEdge", t2);
+            }
+            if (!"DISCONNECT".equals(lastReportedStatus)) {
+                lastReportedStatus = "DISCONNECT";
+                ApiClient.sendEventAsync(this, "disconnected", "Bağlantı kesildi", "");
             }
             if (vpnInterface != null) {
                 try {

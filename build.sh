@@ -4,19 +4,38 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
-export JAVA_HOME="${JAVA_HOME:-$HOME/tools/jdk-17}"
-export PATH="$JAVA_HOME/bin:$PATH"
+if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/tools/jdk-17" ]; then
+  export JAVA_HOME="$HOME/tools/jdk-17"
+fi
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/javac" ]; then
+  export PATH="$JAVA_HOME/bin:$PATH"
+fi
 
 SDK="$ANDROID_HOME"
-BT="$SDK/build-tools/34.0.0"
-PLATFORM="$SDK/platforms/android-34/android.jar"
-CMAKE="$SDK/cmake/3.22.1/bin/cmake"
+BT="${BT:-$SDK/build-tools/34.0.0}"
+if [ ! -d "$BT" ]; then
+  BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+fi
+PLATFORM="${PLATFORM:-$SDK/platforms/android-34/android.jar}"
+if [ ! -f "$PLATFORM" ]; then
+  PLATFORM="$(ls -d "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1)"
+fi
+CMAKE="${CMAKE:-$SDK/cmake/3.22.1/bin/cmake}"
+if [ ! -x "$CMAKE" ]; then
+  CMAKE="$(command -v cmake)"
+fi
 NDK="$SDK/ndk/26.1.10909125"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64 x86}"
 MIN_API=28
-VER_CODE="${VER_CODE:-2}"
-VER_NAME="${VER_NAME:-1.1}"
+VER_CODE="${VER_CODE:-3}"
+VER_NAME="${VER_NAME:-1.2}"
 OUT="$ROOT/build"
+JAR_LIBS="$(find "$ROOT/app/libs" -maxdepth 1 -name '*.jar' 2>/dev/null | sort)"
+JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
+JAVA_CP="$PLATFORM"
+for j in $JAR_LIBS; do
+  JAVA_CP="$JAVA_CP:$j"
+done
 
 rm -rf "$OUT/classes" "$OUT/dex" "$OUT/stage" "$OUT/base.apk" \
        "$OUT/unsigned.apk" "$OUT/aligned.apk" "$OUT/n2nlite.apk"
@@ -44,12 +63,13 @@ echo "== resources/manifest"
   --version-code "$VER_CODE" --version-name "$VER_NAME"
 
 echo "== javac"
-"$JAVA_HOME/bin/javac" -source 8 -target 8 -Xlint:-options -classpath "$PLATFORM" \
+"$JAVAC" -source 8 -target 8 -Xlint:-options -classpath "$JAVA_CP" \
   -d "$OUT/classes" $(find "$ROOT/app/src/main/java" -name "*.java")
 
 echo "== d8"
+# Include bundled jars (e.g. ZXing core) so they end up in classes.dex.
 "$BT/d8" --release --lib "$PLATFORM" --min-api "$MIN_API" --output "$OUT/dex" \
-  $(find "$OUT/classes" -name "*.class")
+  $(find "$OUT/classes" -name "*.class") $JAR_LIBS
 cp "$OUT/dex/classes.dex" "$OUT/stage/classes.dex"
 
 cp "$OUT/base.apk" "$OUT/unsigned.apk"

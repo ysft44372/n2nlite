@@ -30,12 +30,15 @@ import java.util.Random;
 public class MainActivity extends Activity {
     private static final int REQ_VPN = 1001;
     private static final int REQ_NOTIF = 1002;
+    private static final int REQ_SCAN = 1003;
     private static final String PREFS = "cfg";
 
     private static final String[] MODES = {
             "AES-CBC", "ChaCha20", "Twofish", "Speck-CTR", "Yok (şifresiz)"
     };
 
+    private EditText codeEdit;
+    private TextView quickStatus;
     private EditText supernodeEdit;
     private EditText communityEdit;
     private EditText keyEdit;
@@ -75,6 +78,32 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
+
+        TextView quickLabel = new TextView(this);
+        quickLabel.setText("Hızlı Bağlantı");
+        quickLabel.setTextSize(18);
+        quickLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        quickLabel.setPadding(0, 0, 0, dp(4));
+        root.addView(quickLabel);
+
+        codeEdit = addField(root, "Ağ kodu", "örn. N2N-XXXXXX", InputType.TYPE_CLASS_TEXT);
+        LinearLayout quickRow = new LinearLayout(this);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button quickBtn = new Button(this);
+        quickBtn.setText("Kod ile Bağlan");
+        quickBtn.setAllCaps(false);
+        quickBtn.setOnClickListener(v -> onQuickConnectClicked(codeEdit.getText().toString()));
+        Button scanBtn = new Button(this);
+        scanBtn.setText("QR Tara");
+        scanBtn.setAllCaps(false);
+        scanBtn.setOnClickListener(v -> startActivityForResult(
+                new Intent(this, QrScanActivity.class), REQ_SCAN));
+        quickRow.addView(quickBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        quickRow.addView(scanBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        root.addView(quickRow);
+        quickStatus = new TextView(this);
+        quickStatus.setPadding(0, dp(4), 0, dp(8));
+        root.addView(quickStatus);
 
         supernodeEdit = addField(root, "Supernode (host:port)", "örn. 1.2.3.4:7777", InputType.TYPE_CLASS_TEXT);
         communityEdit = addField(root, "Community", "örn. mynet", InputType.TYPE_CLASS_TEXT);
@@ -121,6 +150,13 @@ public class MainActivity extends Activity {
         statusText.setTextSize(16);
         statusText.setPadding(0, dp(16), 0, 0);
         root.addView(statusText);
+
+        Button adminBtn = new Button(this);
+        adminBtn.setText("Yönetim Paneli (Süper Kullanıcı)");
+        adminBtn.setAllCaps(false);
+        adminBtn.setPadding(0, dp(12), 0, 0);
+        adminBtn.setOnClickListener(v -> startActivity(new Intent(this, AdminActivity.class)));
+        root.addView(adminBtn);
 
         TextView info = new TextView(this);
         info.setText("n2n v3 (edge) istemcisi. Trafik mümkünse eşler arasında doğrudan, "
@@ -171,6 +207,7 @@ public class MainActivity extends Activity {
 
     private void loadPrefs() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        codeEdit.setText(p.getString("network_code", ""));
         supernodeEdit.setText(p.getString("supernode", ""));
         communityEdit.setText(p.getString("community", "mynet"));
         keyEdit.setText(p.getString("key", ""));
@@ -196,6 +233,7 @@ public class MainActivity extends Activity {
 
     private void savePrefs() {
         SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+        e.putString("network_code", codeEdit.getText().toString().trim());
         e.putString("supernode", supernodeEdit.getText().toString().trim());
         e.putString("community", communityEdit.getText().toString().trim());
         e.putString("key", keyEdit.getText().toString());
@@ -248,7 +286,79 @@ public class MainActivity extends Activity {
             } else {
                 Toast.makeText(this, "VPN izni verilmedi", Toast.LENGTH_LONG).show();
             }
+        } else if (requestCode == REQ_SCAN) {
+            if (resultCode == RESULT_OK && data != null) {
+                String code = data.getStringExtra("code");
+                if (code != null && !code.trim().isEmpty()) {
+                    codeEdit.setText(code.trim());
+                    onQuickConnectClicked(code.trim());
+                }
+            }
         }
+    }
+
+    private void onQuickConnectClicked(String rawCode) {
+        final String code = QrUtil.parseJoinCode(rawCode);
+        if (code.isEmpty()) {
+            quickStatus.setText("Ağ kodu girin veya QR taran");
+            return;
+        }
+        codeEdit.setText(code);
+        quickStatus.setText("Ağ kodu sorgulanıyor...");
+        final String deviceId = ApiClient.getOrCreateDeviceId(this);
+        final String name = (Build.MANUFACTURER + " " + Build.MODEL).trim();
+        final String mac = macEdit.getText().toString().trim().toLowerCase();
+        new Thread(() -> {
+            try {
+                org.json.JSONObject r = ApiClient.allocate(code, deviceId, name, mac, "android");
+                runOnUiThread(() -> applyQuickConfig(code, r));
+            } catch (Exception e) {
+                final String msg = e.getMessage() == null ? e.toString() : e.getMessage();
+                runOnUiThread(() -> {
+                    quickStatus.setText("Hızlı bağlantı hatası: " + msg);
+                    Toast.makeText(this, "Hızlı bağlantı hatası: " + msg, Toast.LENGTH_LONG).show();
+                });
+            }
+        }, "quick-connect").start();
+    }
+
+    private void applyQuickConfig(String code, org.json.JSONObject r) {
+        try {
+            supernodeEdit.setText(r.optString("supernode", ""));
+            communityEdit.setText(r.optString("community", ""));
+            keyEdit.setText(r.optString("key", ""));
+            ipEdit.setText(r.optString("ip", ""));
+            maskEdit.setText(r.optString("netmask", "255.255.255.0"));
+            String mac = r.optString("mac", "");
+            if (!mac.isEmpty()) {
+                macEdit.setText(mac.toLowerCase());
+            }
+            mtuEdit.setText(String.valueOf(r.optInt("mtu", 1290)));
+            headerEncCheck.setChecked(r.optBoolean("header_enc", false));
+            String mode = r.optString("encryption_mode", "AES-CBC");
+            int idx = 0;
+            if ("NONE".equals(mode)) {
+                idx = 4;
+            } else {
+                for (int i = 0; i < 4; i++) {
+                    if (MODES[i].equals(mode)) {
+                        idx = i;
+                        break;
+                    }
+                }
+            }
+            modeSpinner.setSelection(idx);
+            savePrefs();
+            quickStatus.setText("Ağ kodu uygulandı: " + code
+                    + " • IP: " + ipEdit.getText().toString());
+            Toast.makeText(this, "Ağ ayarları ağ kodundan yüklendi", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            quickStatus.setText("Ağ ayarları uygulanamadı: " + e);
+            return;
+        }
+        // Fast path: after applying the network profile, ask for VPN consent (if needed)
+        // and start the tunnel immediately.
+        onConnectClicked();
     }
 
     private void startVpnService() {

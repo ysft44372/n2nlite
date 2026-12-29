@@ -6,6 +6,8 @@ build/
 *.class
 *.o
 *.so.tmp
+__pycache__/
+*.pyc
 
 # Signing material (generate your own; never commit release keys)
 *.jks

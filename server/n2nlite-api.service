@@ -1,0 +1,19 @@
+[Unit]
+Description=N2n Lite control plane API (quick join + admin panel)
+After=network-online.target n2n-supernode.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/n2nlite-api
+EnvironmentFile=/etc/n2nlite/api.env
+ExecStart=/usr/bin/python3 /opt/n2nlite-api/n2nlite_api.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=false
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

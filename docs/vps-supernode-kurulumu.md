@@ -248,3 +248,10 @@ python3 scripts/n2n-ctl -t 5645 -k 'MGMT_PASSWORD' reload_communities
   anahtarlarını depoya eklemeyin.
 - Bu proje GPLv3 lisanslıdır. Dağıtılan APK'larla birlikte ilgili kaynak kodun
   ve lisans metninin sunulması gerekir.
+
+## 10. Yönetim paneli ve hızlı bağlantı API'si
+
+Android uygulamasındaki QR/kısa ağ kodu ile hızlı bağlantı ve uygulama içi
+yönetim paneli için `server/n2nlite_api.py` servisini Caddy HTTPS arkasında
+yayınlayın. Kurulum adımları ve API uçları:
+[`panel-ve-api-kurulumu.md`](panel-ve-api-kurulumu.md).
