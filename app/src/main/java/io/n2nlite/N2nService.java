@@ -123,7 +123,9 @@ public class N2nService extends VpnService {
             cmd.reResoveSupernodeIP = true;
             cmd.localPort = 0;
             cmd.allowRouting = false;
-            cmd.dropMuticast = true;
+            // Keep broadcast/multicast enabled: Android tun2tap uses uIP ARP and needs
+            // to receive ARP requests (broadcast) from peers to answer them.
+            cmd.dropMuticast = false;
             cmd.httpTunnel = false;
             cmd.traceLevel = 1;
             cmd.vpnFd = fd;

@@ -27,8 +27,8 @@ fi
 NDK="$SDK/ndk/26.1.10909125"
 ABIS="${ABIS:-arm64-v8a armeabi-v7a x86_64 x86}"
 MIN_API=28
-VER_CODE="${VER_CODE:-3}"
-VER_NAME="${VER_NAME:-1.2}"
+VER_CODE="${VER_CODE:-4}"
+VER_NAME="${VER_NAME:-1.3}"
 OUT="$ROOT/build"
 JAR_LIBS="$(find "$ROOT/app/libs" -maxdepth 1 -name '*.jar' 2>/dev/null | sort)"
 JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
