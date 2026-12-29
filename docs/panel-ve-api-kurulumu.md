@@ -49,7 +49,7 @@ kopyalayıp düzenleyin. En az şu değerleri değiştirin:
 - `N2NLITE_MGMT_PASSWORD`: supernode management parolası.
 - `N2NLITE_ADMIN_USER` / `N2NLITE_ADMIN_PASSWORD`: ilk süper kullanıcı.
   İlk açılışta veritabanına yazılır; sonra panelden değiştirilebilir.
-- `N2NLITE_JOIN_CODE`: kısa ağ kodu (örn. `N2N-FE10B4`).
+- `N2NLITE_JOIN_CODE`: kısa ağ kodu (örn. `N2N-XXXXXX`).
 - `N2NLITE_SEED_SUPERNODE`: `VPS_IP:7777`.
 - `N2NLITE_SEED_COMMUNITY`, `N2NLITE_SEED_KEY`, `N2NLITE_SEED_SUBNET`,
   `N2NLITE_SEED_NETMASK`, `N2NLITE_SEED_POOL_START`, `N2NLITE_SEED_POOL_END`.
@@ -139,7 +139,7 @@ Yönetim (Bearer token):
 
 ```bash
 BASE=https://n2n.89.168.108.194.nip.io
-CODE=N2N-FE10B4
+CODE=N2N-XXXXXX
 
 curl -s $BASE/api/health
 curl -s $BASE/api/join/$CODE
