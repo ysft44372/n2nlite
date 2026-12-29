@@ -1,0 +1,22 @@
+# Build outputs
+build/
+*.apk
+*.idsig
+*.dex
+*.class
+*.o
+*.so.tmp
+
+# Signing material (generate your own; never commit release keys)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+
+# Local/editor files
+.DS_Store
+.idea/
+.vscode/
+local.properties
+*.swp
