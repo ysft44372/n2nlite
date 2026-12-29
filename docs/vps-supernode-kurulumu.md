@@ -39,11 +39,16 @@ git checkout 3.0-stable
 # 0177e140262911781d5d92371e40de94c504c8ac
 ```
 
+> Not: Ubuntu 26.04'te gelen CMake 4.x, n2n 3.0-stable'ın eski
+> `cmake_minimum_required` satırını reddeder. Yukarıdaki
+> `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` bayrağı bu uyumluluk sorununu çözer.
+
 CMake ile derleyin:
 
 ```bash
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DN2N_OPTION_USE_OPENSSL=OFF \
   -DN2N_OPTION_USE_PCAPLIB=OFF \
   -DN2N_OPTION_USE_ZSTD=OFF
